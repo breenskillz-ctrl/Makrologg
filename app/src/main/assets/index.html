@@ -1,4 +1,4 @@
-<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="min-native" content="2"><meta name="web-version" content="37"><title>Makrologg</title><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Makrologg"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="min-native" content="2"><meta name="web-version" content="38"><title>Makrologg</title><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Makrologg"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
@@ -408,6 +408,37 @@ input,select,textarea{font-size:16px!important}
 .streak{display:inline-flex;align-items:center;gap:6px;font-weight:700}
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .a2hs{display:flex;flex-direction:column;gap:8px}
+
+/* innhold 38: små animasjoner (som i Loadlog). Korte, og av når telefonen ber om mindre bevegelse */
+.toast{animation:toast-in .4s cubic-bezier(.25,1.45,.5,1) both}
+.toast.out{animation:toast-out .16s ease-in both}
+@keyframes toast-in{from{opacity:0;transform:translate(-50%,-14px) scale(.96)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes toast-out{to{opacity:0;transform:translate(-50%,-8px) scale(.97)}}
+.sheet.enter{animation:sheet-in .32s cubic-bezier(.2,1.15,.4,1) both}
+.scrim.enter{animation:fade-in .2s ease-out both}
+@keyframes sheet-in{from{transform:translateY(40%);opacity:.4}to{transform:none;opacity:1}}
+@keyframes fade-in{from{opacity:0}}
+.dial svg circle{transition:stroke-dasharray .55s cubic-bezier(.3,1,.4,1)}
+.mrow .bar i{transition:width .55s cubic-bezier(.3,1,.4,1)}
+.sit.just .cb{animation:cb-pop .3s cubic-bezier(.3,1.7,.5,1) both}
+.sit.just .cb svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.sit.just .cb path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw-ck .28s ease-out .1s forwards}
+@keyframes cb-pop{from{transform:scale(.6)}to{transform:none}}
+@keyframes draw-ck{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.toast,.toast.out,.sheet.enter,.scrim.enter,.sit.just .cb{animation:none}.sit.just .cb path{animation:none;stroke-dashoffset:0}.dial svg circle,.mrow .bar i{transition:none}}
+
+/* innhold 38: protein nådd, igjen i dag, skritt, logger ikke */
+.mrow .left.ok{color:var(--ok)}
+.mrow .left small{font-weight:500;color:var(--muted)}
+.slines{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding-top:4px}
+.sline{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.sline>span:first-child{flex-shrink:0;min-width:70px}
+.sline>span:last-child{margin-left:auto;text-align:right}
+.sline b{color:var(--fg)}
+.sline .stbar{flex:1;min-width:50px;height:6px;border-radius:3px;background:var(--surface-2);align-self:center;overflow:hidden}
+.sline .stbar i{display:block;height:100%;background:var(--ok)}
+.offcard{display:flex;align-items:center;gap:12px}
+.offcard .nm{flex:1}
 </style>
 
 </head><body><div class="app" id="app">
@@ -427,6 +458,11 @@ input,select,textarea{font-size:16px!important}
 <input type="file" id="fileMeal" accept="image/*" capture="environment" hidden>
 
 <script>
+/* innhold 38: delt tilstand for animasjoner, Garmin-data og dager uten logging (øverst, så render() kan bruke den fra start) */
+var DAY_OFF = { ferie:"Ferie", syk:"Syk", fest:"Fest / ute" };
+var GA = { rows:null, t:0, busy:false };
+var MOT = { prev:null, shop:null };
+
 "use strict";
 /* ---------- base food list (per 100 g, approx. Matvaretabellen-nivå) ---------- */
 const BASE = [
@@ -493,7 +529,7 @@ function toast(msg){ document.querySelectorAll(".toast").forEach(x=>x.remove());
   if(undo){ const b=document.createElement("button"); b.textContent="Angre"; b.onclick=()=>{ t.remove();
       for(const [id,v] of Object.entries(sn)){ if(v==null){ if(S.docs[id]) delDoc(id); } else writeDoc(id, JSON.parse(v)); }
       toast("Angret"); }; t.appendChild(b); }
-  document.body.appendChild(t); setTimeout(()=>t.remove(), undo?5000:2200); }
+  document.body.appendChild(t); setTimeout(()=>{ t.classList.add("out"); setTimeout(()=>t.remove(),170); }, undo?5000:2200); }
 
 /* ---------- store: db capability, falls back to browser storage ---------- */
 const S = { docs:{}, mode:"local", db:null, uidv:null, ready:false };
@@ -631,10 +667,10 @@ window.onReminderOpen = (slot, day) => { if(String(slot).includes("|")){ const [
   UI.tab="dag"; if(day) UI.date=day; render(); openSlot(slot, day||UI.date); };
 function openSlot(slot,k){ const sl=daySchedule(k).find(x=>x.meal===slot); openSheet({type:"slot",slot,day:k,at:sl?sl.at:null,tpl:sl?sl.tpl:""}); }
 
-function initStore(){ loadMvt(); S.docs=lsLoad(); syncActive(); S.ready=true; UI.date=todayKey(); UI.lastToday=UI.date; render(); reschedule(); syncSoon(3000); hhSoon(300); }
+function initStore(){ loadMvt(); S.docs=lsLoad(); syncActive(); S.ready=true; UI.date=todayKey(); UI.lastToday=UI.date; garminLoad(); render(); reschedule(); syncSoon(3000); hhSoon(300); setTimeout(()=>garminPull(),2000); }
 document.addEventListener("visibilitychange",()=>{ if(!S.ready) return;
   if(document.hidden){ if(sheetUrl()&&syncPending().length){ queueNightSync(); clearTimeout(SY.t); runSync(); } return; }
-  const t=todayKey(); if(UI.lastToday!==t){ if(UI.date===UI.lastToday) UI.date=t; UI.lastToday=t; } render(); reschedule(); syncSoon(3000); hhSoon(200); });
+  const t=todayKey(); if(UI.lastToday!==t){ if(UI.date===UI.lastToday) UI.date=t; UI.lastToday=t; } render(); reschedule(); syncSoon(3000); hhSoon(200); garminPull(); });
 
 /* ---------- Husstand-synk: to eller flere telefoner deler alle data via Supabase (tabell ml_sync_docs).
    Koden (URL, publishable key, husstand-id og hemmelighet) ligger bare i localStorage på telefonene. ---------- */
@@ -820,7 +856,7 @@ function syncRecords(){
       const food=groups.filter(x=>x[1].length).map(([ml,xs])=>ml+": "+xs.map(e=>`${e.name}${e.quick?"":" "+r0(e.g)+" g"} (${r0(e.kcal)} kcal, ${r0(e.p)} g P)`).join(", ")).join(" | ");
       out.push(Object.assign({t:"day",date,kcal:r0(t.kcal),p:r0(t.p),c:r0(t.c),f:r0(t.f),water:(()=>{ const ws=waterState(d); return ws.l!=null?Math.round(ws.l*40)/10:(ws.ans==="nei"?0:""); })(),
         train:isTraining(date)?((d.train&&d.train.time)||plan().pre.defaultTime):"",wake:d.wake&&d.wake.at?hhmm(d.wake.at):"",
-        gk:r0(g.kcal),gp:r0(g.p),gc:r0(g.c),gf:r0(g.f),n:es.length,food:food.length>3000?food.slice(0,3000)+" …":food},base));
+        gk:r0(g.kcal),gp:r0(g.p),gc:r0(g.c),gf:r0(g.f),n:es.length,food:(d.off&&DAY_OFF[d.off]?`[Logger ikke: ${DAY_OFF[d.off]}]${food?" ":""}`:"")+(food.length>3000?food.slice(0,3000)+" …":food)},base));
     }
     for(const [date,kg] of Object.entries(weightsDoc().items||{})) out.push(Object.assign({t:"weight",date,kg},base));
     for(const [date,m] of Object.entries(morningDoc().items||{})) out.push(Object.assign({t:"morning",date},m,base));
@@ -893,7 +929,8 @@ const ICON = {dumbbell:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColo
 };
 
 function applyPal(){ const v=(S.docs.settings||{}).palette||""; if(document.documentElement.dataset.pal!==v){ if(v) document.documentElement.dataset.pal=v; else delete document.documentElement.dataset.pal; } }
-function render(){
+function render(){ renderBase(); try{ motionAfter(); }catch(e){} }
+function renderBase(){
   applyPal(); applyMeals();
   if(S.ready && PENDING_SC){ const sc=PENDING_SC; PENDING_SC=null; setTimeout(()=>runShortcut(sc),0); }
   // tabs
@@ -942,10 +979,12 @@ function personBar(){
     return `<button class="pchip ${p.id===CUR?"on":""}" data-act="person" data-v="${p.id}" aria-pressed="${p.id===CUR}"><span class="dot" style="background:${pcolor(p)}"></span><span class="pn">${esc(p.name)}</span>${UI.tab==="dag"?`<small class="num ${left< -withPerson(p.id,()=>goalsFor(UI.date).kcal)*0.10?"ov":left<0?"wn":""}">${left<0?"+"+r0(-left)+" over":r0(left)+" igjen"}</small>`:""}</button>`;
   }).join("")}</nav>`;
 }
-function macroRow(label,val,goal,color){
+function macroRow(label,val,goal,color,minGoal){
   const pct=Math.min(100, goal? val/goal*100:0);
-  const lvl = val>goal*1.10 ? "ov" : val>goal+0.5 ? "wn" : "", left=goal-val;
-  return `<div class="mrow"><div class="mtop"><b>${label}</b><span class="num left ${lvl}">${left<-0.5?"+"+r0(-left)+" g over":r0(left)+" g igjen"}</span></div>
+  /* protein is a minimum: reaching or passing it is good, not a warning */
+  const lvl = minGoal ? "" : val>goal*1.10 ? "ov" : val>goal+0.5 ? "wn" : "", left=goal-val;
+  const lbl = minGoal && goal>0 && left<=0.5 ? (left<-0.5?`Mål nådd ✓ <small>+${r0(-left)} g</small>`:"Mål nådd ✓") : left<-0.5?"+"+r0(-left)+" g over":r0(left)+" g igjen";
+  return `<div class="mrow"><div class="mtop"><b>${label}</b><span class="num left ${lvl}${minGoal&&left<=0.5?" ok":""}">${lbl}</span></div>
   <div class="bar"><i style="width:${pct}%;background:${lvl==="ov"?"var(--over)":lvl==="wn"?"var(--warn)":color}"></i></div><div class="msub num">${r0(val)} av ${r0(goal)} g</div></div>`;
 }
 
@@ -959,11 +998,12 @@ function viewDay(){
     <div class="dial"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="56" fill="none" stroke="var(--surface-2)" stroke-width="12"/>
       <circle cx="66" cy="66" r="56" fill="none" stroke="${t.kcal>g.kcal*1.10?"var(--over)":over?"var(--warn)":"var(--kcal)"}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*frac} ${C}" ${frac<=0.001?'opacity="0"':""}/></svg>
       <div class="center"><div class="big num">${r0(Math.abs(left))}</div><div class="small">${over?"kcal over":"kcal igjen"}</div></div></div>
-    <div class="macros">${macroRow("Protein",t.p,g.p,"var(--prot)")}${macroRow("Karbohydrater",t.c,g.c,"var(--carb)")}${macroRow("Fett",t.f,g.f,"var(--fat)")}</div>
+    <div class="macros">${macroRow("Protein",t.p,g.p,"var(--prot)",true)}${macroRow("Karbohydrater",t.c,g.c,"var(--carb)")}${macroRow("Fett",t.f,g.f,"var(--fat)")}</div>
     <div class="kline"><span>Spist <b class="num">${r0(t.kcal)}</b> av <b class="num">${r0(g.kcal)}</b> kcal</span><span class="kr"><button class="ib ${isTraining(UI.date)?"on":""}" data-act="trainTap" aria-pressed="${isTraining(UI.date)}" aria-label="Treningsdag">${ICON.dumbbell}${isTraining(UI.date)?`<span class="num">+${r0(trainExtra(UI.date))}</span>`:""}</button><button class="ib" data-act="dayMenu" aria-label="Mer for dagen">⋯</button></span></div>
     ${weekLine(UI.date)}
-
+    ${(()=>{ const x=leftTodayLine(UI.date,g,t)+stepsLine(UI.date); return x?`<div class="slines">${x}</div>`:""; })()}
   </section>`;
+  h += dayOffCard(d);
   h += a2hsCard();
   h += weekSummaryCard();
   if(!(S.docs[pk("profile")])) h += `<section class="card"><div style="font-weight:600;margin-bottom:4px">Sett dine egne mål</div><div class="note" style="margin-bottom:10px">Målene over er standardverdier. Regn ut dine basert på vekt, høyde og aktivitet.</div><button class="btn primary" data-act="openCalc">Regn ut mål</button></section>`;
@@ -1066,6 +1106,7 @@ function sheetDayMenu(){
     ${has?`<button data-act="copyMeal" data-v="*" data-k="day"><span class="nm">Kopier dagen til en annen dag<small>Alt du har logget ${UI.date===todayKey()?"i dag":dateLabel(UI.date).toLowerCase()}</small></span><span aria-hidden="true">›</span></button>`:""}
     ${has&&oth.length?`<button data-act="copyMeal" data-v="*"><span class="nm">Kopier dagen til ${oth.length===1?esc(oth[0].name):"andre"}<small>Med valgfri andel av mengdene</small></span><span aria-hidden="true">›</span></button>`:""}
     <button data-act="trainTap" data-k="sheet"><span class="nm">Trening<small>${isTraining(UI.date)?`Treningsdag, +${r0(trainExtra(UI.date))} kcal`:"Ikke treningsdag"}</small></span><span aria-hidden="true">›</span></button>
+    <button data-act="dayOffOpen"><span class="nm">Logger ikke denne dagen<small>${d.off&&DAY_OFF[d.off]?DAY_OFF[d.off]+" – trykk for å endre":"Ferie, syk eller fest: ingen purring, og coachen vet hvorfor"}</small></span><span aria-hidden="true">›</span></button>
   </div>`;
 }
 function backupInfo(){ const st=S.docs.settings||{}; const last=st.lastBackup||0; const days=last?Math.floor((Date.now()-last)/864e5):null; return {last,days,snooze:st.backupSnooze||0}; }
@@ -1846,6 +1887,7 @@ function renderSheet(){
   else if(s.type==="meal"){ title=meal(s.mk); body=sheetMeal(s); }
   else if(s.type==="dayMenu"){ title=UI.date===todayKey()?"I dag":dateLabel(UI.date); body=sheetDayMenu(); }
   else if(s.type==="train"){ title="Trening"; body=sheetTrain(); }
+  else if(s.type==="dayOff"){ title="Logger ikke "+(UI.date===todayKey()?"i dag":dateLabel(UI.date).toLowerCase()); body=sheetDayOff(); }
   else if(s.type==="calc"){ title="Regn ut mål"; const ws=Object.entries(weightsDoc().items||{}).sort((a,b)=>a[0]<b[0]?-1:1); body=calcForm((S.docs[pk("profile")]||{}).body||{}, ws.length?ws[ws.length-1][1]:""); }
   else if(s.type==="weekInfo"){ title="Ukebudsjett"; body=sheetWeekInfo(); }
   else if(s.type==="copyMeal"){ title=s.mk==="*"?"Kopier hele dagen":meal(s.mk)+": kopier"; body=sheetCopyMeal(s); }
@@ -1862,7 +1904,8 @@ function renderSheet(){
   else if(s.type==="scan"){ title="Strekkode"; body=sheetScan(s); }
   else if(s.type==="estimate"){ title="Beskriv måltidet"; body=sheetEstimate(s); }
   else if(s.type==="menuPick"){ const it=MENU_SLOTS.find(x=>x[0]===s.slot); title=`${it?it[1]:"Middag"} ${WEEKDAYS[parseKey(s.day).getDay()]} ${shortDate(s.day)}`; body=sheetMenuPick(s); }
-  root.innerHTML=`<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sh"><h2>${esc(title)}</h2><button class="x" data-act="close" aria-label="Lukk">×</button></div><div class="sb">${body}</div></div>`;
+  const opening=!root.querySelector(".sheet");
+  root.innerHTML=`<div class="scrim${opening?" enter":""}" data-act="close"></div><div class="sheet${opening?" enter":""}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sh"><h2>${esc(title)}</h2><button class="x" data-act="close" aria-label="Lukk">×</button></div><div class="sb">${body}</div></div>`;
   const nsb=root.querySelector(".sb"); if(nsb) nsb.scrollTop=scroll;
   if(keepFocus){ const el=document.getElementById(keepFocus); if(el){ el.focus(); try{ if(selStart!=null) el.setSelectionRange(selStart,selStart);}catch(e){} } }
   updateAmountPreview(); updateGoalSum(); updateQuickHint(); updateMenuPreview();
@@ -2374,7 +2417,10 @@ document.addEventListener("click", async ev=>{
   else if(a==="menuDel"){ const s=UI.sheet; saveMenu(m=>{ const d=m.days[s.day]; if(d) d.items=(d.items||[]).filter(x=>x.id!==s.itemId); }); closeSheet(); toast("Fjernet fra menyen"); }
   else if(a==="menuShop"){ UI.menuView="shop"; window.scrollTo(0,0); render(); }
   else if(a==="menuShopBack"){ UI.menuView=null; window.scrollTo(0,0); render(); }
-  else if(a==="shopTick"){ const mon=UI.menuWeek||mondayOf(todayKey()); saveMenu(m=>{ const st=m.shop[mon]=m.shop[mon]||{}; st.done=st.done||{}; if(st.done[v]) delete st.done[v]; else st.done[v]=1; }); }
+  else if(a==="dayOffOpen"){ openSheet({type:"dayOff"}); }
+  else if(a==="dayOff"){ const d=clone(dayDoc(UI.date)); d.kind="day"; d.date=UI.date; d.entries=d.entries||[]; if(v) d.off=v; else delete d.off;
+    closeSheet(); writeDoc(pk("day-")+UI.date,d); toast(v?`${DAY_OFF[v]} – ingen purring ${UI.date===todayKey()?"i dag":"den dagen"}`:"Dagen logges som vanlig"); }
+  else if(a==="shopTick"){ const mon=UI.menuWeek||mondayOf(todayKey()); saveMenu(m=>{ const st=m.shop[mon]=m.shop[mon]||{}; st.done=st.done||{}; if(st.done[v]) delete st.done[v]; else { st.done[v]=1; MOT.shop=v; } }); }
   else if(a==="shopAdd"){ const el=$("#shopNew"), nm=el?el.value.trim():""; if(!nm) return; const mon=UI.menuWeek||mondayOf(todayKey());
     saveMenu(m=>{ const st=m.shop[mon]=m.shop[mon]||{}; st.extra=st.extra||[]; st.extra.push({id:uid(),name:nm}); }); }
   else if(a==="shopClear"){ const mon=UI.menuWeek||mondayOf(todayKey()); saveMenu(m=>{ const st=m.shop[mon]; if(st){ st.done={}; st.extra=[]; } }); }
@@ -2638,12 +2684,12 @@ Svar KUN med JSON: {"items":[{"name":"kort norsk navn","grams":tall,"kcal":tall,
     toast(`Vedlikehold ca. ${Math.round(bmr*act/10)*10} kcal. Mål lagret.`); }
   else if(a==="logWeight"){ const w=numIn($("#wIn").value); if(w<20||w>400){ toast("Skriv inn vekten i kg"); return; }
     const k=($("#wDate")&&$("#wDate").value)||todayKey();
-    const wd=clone(weightsDoc()); wd.kind="weights"; wd.items=wd.items||{}; wd.items[k]=w; writeDoc(pk("weights"),wd); toast(`Vekt logget for ${dateLabel(k).toLowerCase()}`); }
+    const wd=clone(weightsDoc()); wd.kind="weights"; wd.items=wd.items||{}; wd.items[k]=w; if(wd.garmin) delete wd.garmin[k]; writeDoc(pk("weights"),wd); toast(`Vekt logget for ${dateLabel(k).toLowerCase()}`); }
   else if(a==="allW"){ UI.allW=!UI.allW; render(); }
   else if(a==="editWeight"){ openSheet({type:"weight",date:v,kg:(weightsDoc().items||{})[v]}); }
   else if(a==="saveWeightEdit"){ const s=UI.sheet, w=numIn($("#weKg").value), k=$("#weDate").value||s.date; if(w<20||w>400){ toast("Skriv inn vekten i kg"); return; }
-    const wd=clone(weightsDoc()); wd.kind="weights"; wd.items=wd.items||{}; delete wd.items[s.date]; wd.items[k]=w; closeSheet(); writeDoc(pk("weights"),wd); toast("Vekt endret"); }
-  else if(a==="deleteWeight"){ const s=UI.sheet, wd=clone(weightsDoc()); wd.kind="weights"; wd.items=wd.items||{}; delete wd.items[s.date]; closeSheet(); writeDoc(pk("weights"),wd); toast("Måling slettet"); }
+    const wd=clone(weightsDoc()); wd.kind="weights"; wd.items=wd.items||{}; delete wd.items[s.date]; wd.items[k]=w; if(wd.garmin){ delete wd.garmin[s.date]; delete wd.garmin[k]; } closeSheet(); writeDoc(pk("weights"),wd); toast("Vekt endret"); }
+  else if(a==="deleteWeight"){ const s=UI.sheet, wd=clone(weightsDoc()); wd.kind="weights"; wd.items=wd.items||{}; delete wd.items[s.date]; if(wd.garmin&&wd.garmin[s.date]){ delete wd.garmin[s.date]; wd.noGarmin=wd.noGarmin||{}; wd.noGarmin[s.date]=1; } closeSheet(); writeDoc(pk("weights"),wd); toast("Måling slettet"); }
   else if(a==="setPal"){ const st=clone(S.docs.settings||{kind:"settings"}); st.kind="settings"; st.palette=v||""; writeDoc("settings",st); }
   else if(a==="logRecent"||a==="logUsed"){ const list=a==="logRecent"?UI.sheet.rec:UI.sheet.used, f=list&&list[Number(v)]; if(!f) return;
     const mk=UI.sheet.meal&&UI.sheet.meal!=="tpl"?UI.sheet.meal:guessMeal(); closeSheet(); logFoodNow(f,f.lastG,mk); }
@@ -2777,6 +2823,84 @@ if(!window.Android && navigator.storage && navigator.storage.persist){ navigator
 if(!window.Android && location.protocol==="https:"){
   const zs=document.createElement("script"); zs.src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"; zs.async=true; document.head.appendChild(zs);
   if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+
+/* ---------- innhold 38: små animasjoner ----------
+   Ringen og stolpene glir til ny verdi og tallet teller når noe logges,
+   avkrysning som tegner seg i handlelista. Kjøres etter hver render(); av ved «reduser bevegelse». */
+function motionOff(){ return !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
+function motionAfter(){
+  const shop=MOT.shop; MOT.shop=null;
+  if(UI.tab!=="dag"||!S.ready){ MOT.prev=null; if(shop) shopTickAnim(shop); return; }
+  const g=goalsFor(UI.date), t=totals(dayDoc(UI.date)), key=CUR+"|"+UI.date;
+  const cur={ key, left:g.kcal-t.kcal, frac:Math.min(1,t.kcal/(g.kcal||1)), p:t.p, gp:g.p,
+    bars:[[t.p,g.p],[t.c,g.c],[t.f,g.f]].map(([v,gg])=>Math.min(100,gg?v/gg*100:0)) };
+  const prev=MOT.prev; MOT.prev=cur;
+  if(!prev||prev.key!==key||motionOff()) return;
+  const C=2*Math.PI*56, ring=document.querySelectorAll(".dial svg circle")[1];
+  if(ring && Math.abs(prev.frac-cur.frac)>0.001){
+    ring.style.transition="none"; ring.setAttribute("stroke-dasharray",`${C*prev.frac} ${C}`); ring.removeAttribute("opacity");
+    ring.getBoundingClientRect(); ring.style.transition=""; ring.setAttribute("stroke-dasharray",`${C*cur.frac} ${C}`);
+    if(cur.frac<=0.001) setTimeout(()=>ring.setAttribute("opacity","0"),560);
+  }
+  document.querySelectorAll(".mrow .bar i").forEach((el,i)=>{ if(Math.abs(prev.bars[i]-cur.bars[i])<0.05) return;
+    const w=el.style.width; el.style.transition="none"; el.style.width=prev.bars[i]+"%"; el.getBoundingClientRect(); el.style.transition=""; el.style.width=w; });
+  const big=document.querySelector(".dial .big");
+  if(big && Math.sign(prev.left)===Math.sign(cur.left) && Math.round(prev.left)!==Math.round(cur.left)){
+    const a=Math.abs(prev.left), b=Math.abs(cur.left), t0=performance.now();
+    (function step(now){ const k=Math.min(1,(now-t0)/550), e=1-Math.pow(1-k,3);
+      if(!big.isConnected) return; big.textContent=r0(a+(b-a)*e); if(k<1) requestAnimationFrame(step); })(t0);
+  }
+}
+function shopTickAnim(v){
+  const el=[...document.querySelectorAll('.sit[data-act="shopTick"]')].find(x=>x.dataset.v===v);
+  if(!el||motionOff()) return; el.classList.add("just");
+  const cb=el.querySelector(".cb"); if(cb) cb.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" pathLength="1"/></svg>';
+}
+
+/* ---------- innhold 38: dager uten logging, igjen i dag, skritt og vekt fra Garmin ---------- */
+function sheetDayOff(){ const d=dayDoc(UI.date);
+  return `<div class="note">Dagen vises som ikke logget med vilje. Matpurringen holder seg unna, og coachen ser grunnen i stedet for å tolke det som lite mat.</div>
+  <div class="list setnav">${Object.entries(DAY_OFF).map(([k,l])=>`<button data-act="dayOff" data-v="${k}"><span class="nm">${l}</span>${d.off===k?'<span aria-hidden="true">✓</span>':""}</button>`).join("")}
+  ${d.off?`<button data-act="dayOff" data-v=""><span class="nm">Logg dagen som vanlig</span></button>`:""}</div>`; }
+function dayOffCard(d){ if(!d.off||!DAY_OFF[d.off]) return "";
+  return `<section class="card offcard"><span class="nm"><b>${DAY_OFF[d.off]}</b><br><small class="note">Logger ikke ${UI.date===todayKey()?"i dag":"denne dagen"} – ingen purring</small></span><button class="btn sm ghost" data-act="dayOff" data-v="">Angre</button></section>`; }
+/* evening help for the last meal: what is left of today's goal */
+function leftTodayLine(k,g,t){
+  if(k!==todayKey()||new Date().getHours()<14||!t.kcal) return "";
+  const kl=g.kcal-t.kcal, pl=g.p-t.p; if(kl<50) return "";
+  return `<div class="sline"><span>Igjen i dag</span><span><b class="num">${r0(kl)}</b> kcal${pl>0.5?` · <b class="num">${r0(pl)}</b> g protein`:" · protein nådd ✓"}</span></div>`;
+}
+/* Garmin (via coach sheet, ?read=garmin&pid=p0): steps for the day view and the morning weigh-in from the scale */
+function garminLoad(){ try{ const o=JSON.parse(localStorage.getItem("makrologg.garmin")||"null"); if(o&&Array.isArray(o.rows)){ GA.rows=o.rows; } }catch(e){} }
+function garminNote(note){ const s=String(note||""), w=s.match(/Vekt (\d+(?:[.,]\d+)?) kg(?: \((\d\d):(\d\d)\))?/), st=s.match(/(\d[\d\s ]*) skritt/);
+  return { kg:w?Number(w[1].replace(",",".")):null, hour:w&&w[2]!=null?Number(w[2]):null, steps:st?Number(st[1].replace(/\D/g,"")):null }; }
+async function garminPull(){
+  const url=sheetUrl(); if(!url||GA.busy||!S.ready||Date.now()-GA.t<15*60e3) return;
+  if(!people().list.some(p=>p.id==="p0")) return;
+  GA.busy=true; GA.t=Date.now();
+  try{ const r=await httpJson(url+(url.includes("?")?"&":"?")+"read=garmin&pid=p0");
+    const rows=r&&r.json&&r.json.ok&&Array.isArray(r.json.rows)?r.json.rows:null; if(!rows) return;
+    GA.rows=rows; try{ localStorage.setItem("makrologg.garmin",JSON.stringify({t:Date.now(),rows})); }catch(e){}
+    garminWeights(rows); renderSoon();
+  }catch(e){} finally{ GA.busy=false; }
+}
+/* first weigh-in of the day from the Index S2 scale → weight log of person p0. A weight typed in by hand wins;
+   an evening weigh-in (after 16:00) is skipped, since the trend uses morning weights. */
+function garminWeights(rows){ withPerson("p0",()=>{
+  const wd=clone(weightsDoc()); wd.kind="weights"; wd.items=wd.items||{}; wd.garmin=wd.garmin||{}; const off=wd.noGarmin||{}; let ch=false;
+  for(const r of rows){ const n=garminNote(r.note); if(!(n.kg>30&&n.kg<300)||!/^\d{4}-\d\d-\d\d$/.test(r.date)||off[r.date]) continue;
+    if(n.hour!=null&&n.hour>=16) continue;
+    const v=Math.round(n.kg*10)/10;
+    if(wd.items[r.date]!=null&&!wd.garmin[r.date]) continue;
+    if(wd.items[r.date]===v) continue;
+    wd.items[r.date]=v; wd.garmin[r.date]=1; ch=true; }
+  if(ch) writeDoc(pk("weights"),wd); }); }
+function stepsLine(k){
+  if(CUR!=="p0"||!GA.rows) return "";
+  const r=GA.rows.find(x=>x.date===k); if(!r) return ""; const n=garminNote(r.note).steps; if(n==null) return "";
+  const pct=Math.min(100,n/100);
+  return `<div class="sline"><span>Skritt</span><span class="stbar"><i style="width:${pct}%"></i></span><span><b class="num">${n.toLocaleString("nb-NO")}</b> av 10 000${n>=10000?" ✓":""}</span></div>`;
 }
 </script>
 </body></html>
